@@ -13,21 +13,24 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get autoremove --purge -y \
  && rm -rf /var/lib/apt/lists/*
 
-ARG MUSL_VERSION=11.2.1
+ARG MUSL_VERSION=1.2.6
 ARG ZLIB_VERSION=1.4
-ENV TOOLCHAIN_DIR=/opt/musl-${MUSL_VERSION}/x86_64-linux-musl-native
+ARG MUSL_HOME=/opt/musl-toolchain
 
-RUN wget -q "https://more.musl.cc/${MUSL_VERSION}/x86_64-linux-musl/x86_64-linux-musl-native.tgz" -P /tmp \
- && wget -q "https://more.musl.cc/${MUSL_VERSION}/x86_64-linux-musl/SHA512SUMS" -P /tmp \
- && (cd /tmp && grep -E '  x86_64-linux-musl-native\.tgz$' SHA512SUMS | sha512sum -c -) \
- && mkdir -p "/opt/musl-${MUSL_VERSION}" \
- && tar -zxf /tmp/x86_64-linux-musl-native.tgz -C "/opt/musl-${MUSL_VERSION}/" \
- && wget -q "https://zlib.net/zlib-${ZLIB_VERSION}.tar.gz" -P /tmp \
+RUN (wget -q --timeout=15 --tries=2 -O "/tmp/musl-${MUSL_VERSION}.tar.gz" "https://musl.libc.org/releases/musl-${MUSL_VERSION}.tar.gz" \
+     || wget -q -O "/tmp/musl-${MUSL_VERSION}.tar.gz" "https://sources.buildroot.net/musl/musl-${MUSL_VERSION}.tar.gz") \
+ && tar -zxf "/tmp/musl-${MUSL_VERSION}.tar.gz" -C /tmp \
+ && (cd "/tmp/musl-${MUSL_VERSION}" \
+      && ./configure --prefix="${MUSL_HOME}" \
+      && make -j"$(nproc)" \
+      && make install) \
+ && ln -s "${MUSL_HOME}/bin/musl-gcc" "${MUSL_HOME}/bin/x86_64-linux-musl-gcc" \
+ && wget -q "https://zlib.net/fossils/zlib-${ZLIB_VERSION}.tar.gz" -P /tmp \
  && tar -zxf "/tmp/zlib-${ZLIB_VERSION}.tar.gz" -C /tmp \
  && (cd "/tmp/zlib-${ZLIB_VERSION}" \
-      && PATH="${TOOLCHAIN_DIR}/bin:${PATH}" CC="${TOOLCHAIN_DIR}/bin/gcc" ./configure --prefix="${TOOLCHAIN_DIR}" --static \
-      && PATH="${TOOLCHAIN_DIR}/bin:${PATH}" make -j"$(nproc)" \
-      && PATH="${TOOLCHAIN_DIR}/bin:${PATH}" make install) \
+      && PATH="${MUSL_HOME}/bin:${PATH}" CC="${MUSL_HOME}/bin/musl-gcc" ./configure --prefix="${MUSL_HOME}" --static \
+      && PATH="${MUSL_HOME}/bin:${PATH}" make -j"$(nproc)" \
+      && PATH="${MUSL_HOME}/bin:${PATH}" make install) \
  && rm -rf /tmp/*
 
 ARG GRAAL_VERSION=25i6
@@ -63,11 +66,12 @@ RUN wget -q "https://github.com/VirtusLab/scala-cli/releases/download/v${SCALA_C
 
 ARG GRAALVM_WORKDIR=/git/
 
+ENV MUSL_HOME=${MUSL_HOME}
 ENV GRADLE_HOME=/opt/gradle-${GRADLE_VERSION}
 ENV SCALA_HOME=/opt/scala3-${SCALA_VERSION}
 ENV JAVA_HOME=/opt/graalvm-jdk-${JAVA_VERSION}
 ENV GRAALVM_HOME=/opt/graalvm-jdk-${JAVA_VERSION}
-ENV PATH=${JAVA_HOME}/bin:${GRADLE_HOME}/bin:${SCALA_HOME}/bin:${PATH}:${TOOLCHAIN_DIR}/bin
+ENV PATH=${JAVA_HOME}/bin:${GRADLE_HOME}/bin:${SCALA_HOME}/bin:${PATH}:${MUSL_HOME}/bin
 
 WORKDIR ${GRAALVM_WORKDIR}
 

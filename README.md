@@ -11,7 +11,7 @@ Docker development environment for Java, Scala 3, Gradle, and GraalVM Native Ima
 | Scala | `3.9.0` (LTS) | `SCALA_HOME` (`scala`, `scalac`, `scaladoc`) |
 | Gradle | `9.9.2` | `GRADLE_HOME` |
 | Scala CLI | `1.19.0` | `/usr/local/bin/scala-cli` |
-| musl Toolchain | `11.2.1` | `TOOLCHAIN_DIR`, paired with static `zlib` `1.4` |
+| musl | `1.2.6` | `MUSL_HOME` (`/opt/musl-toolchain`), paired with static `zlib` `1.4` |
 
 ## Building the Image
 
@@ -53,7 +53,7 @@ Supported environment variables:
 
 ## Static Native Images (`musl`)
 
-The container includes the `x86_64-linux-musl` toolchain on `PATH` with static `zlib` installed in `$TOOLCHAIN_DIR`. Build a fully static Linux binary with:
+The container builds `musl` from source (`musl-gcc` symlinked as `x86_64-linux-musl-gcc` on `PATH`) with static `zlib` installed in `$MUSL_HOME`. Build a fully static Linux binary with:
 
 ```bash
 native-image --static --libc=musl -jar app.jar -o app
